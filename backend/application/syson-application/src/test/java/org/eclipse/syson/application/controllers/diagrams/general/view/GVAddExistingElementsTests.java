@@ -31,12 +31,14 @@ import org.eclipse.sirius.components.diagrams.Node;
 import org.eclipse.sirius.components.diagrams.ViewModifier;
 import org.eclipse.sirius.components.diagrams.tests.navigation.DiagramNavigator;
 import org.eclipse.sirius.components.view.emf.diagram.IDiagramIdProvider;
-import org.eclipse.sirius.web.tests.services.api.IGivenInitialServerState;
+import org.eclipse.sirius.web.tests.services.GivenInitialServerState;
 import org.eclipse.syson.AbstractIntegrationTests;
 import org.eclipse.syson.GivenSysONServer;
+import org.eclipse.syson.ResetEditingContexts;
 import org.eclipse.syson.application.controllers.diagrams.testers.ToolTester;
 import org.eclipse.syson.application.data.GeneralViewAddExistingElementsActionFlowCompartmentTestProjectData;
 import org.eclipse.syson.application.data.GeneralViewAddExistingElementsTestProjectData;
+import org.eclipse.syson.services.GivenInitialSysONServerState;
 import org.eclipse.syson.services.diagrams.DiagramDescriptionIdProvider;
 import org.eclipse.syson.services.diagrams.api.IGivenDiagramDescription;
 import org.eclipse.syson.services.diagrams.api.IGivenDiagramSubscription;
@@ -48,6 +50,7 @@ import org.eclipse.syson.util.SysONRepresentationDescriptionIdentifiers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,8 +83,13 @@ public class GVAddExistingElementsTests extends AbstractIntegrationTests {
 
     private static final String NODE_SHOULD_BE_ON_DIAGRAM_MESSAGE = "Node {0} should exist on the diagram";
 
+
+    // TODO unified API to handle this
     @Autowired
-    private IGivenInitialServerState givenInitialServerState;
+    private GivenInitialServerState siriusWebGivenInitialServerState;
+
+    @Autowired
+    private GivenInitialSysONServerState sysonGivenInitialServerState;
 
     @Autowired
     private IGivenDiagramDescription givenDiagramDescription;
@@ -105,12 +113,24 @@ public class GVAddExistingElementsTests extends AbstractIntegrationTests {
     }
 
     @BeforeEach
-    public void setUp() {
-        this.givenInitialServerState.initialize();
+    public void setUp(TestInfo testInfo) {
+        var optionalMethod = testInfo.getTestMethod();
+        if (optionalMethod.isPresent()) {
+            var method = optionalMethod.get();
+            var annotation = method.getAnnotation(ResetEditingContexts.class);
+            if (annotation != null) {
+                System.out.println("Performing a full reset of the editing contexts");
+                this.siriusWebGivenInitialServerState.initialize();
+            } else {
+                System.out.println("No full reset");
+                this.sysonGivenInitialServerState.initialize();
+            }
+        }
     }
 
     @GivenSysONServer({ GeneralViewAddExistingElementsTestProjectData.SCRIPT_PATH })
     @Test
+    @ResetEditingContexts
     public void addExistingElementsOnDiagram() {
         var flux = this.givenSubscriptionToDiagram();
 
@@ -149,6 +169,7 @@ public class GVAddExistingElementsTests extends AbstractIntegrationTests {
 
     @GivenSysONServer({ GeneralViewAddExistingElementsTestProjectData.SCRIPT_PATH })
     @Test
+    @ResetEditingContexts
     public void addExistingElementsRecursiveOnDiagram() {
         var flux = this.givenSubscriptionToDiagram();
 
@@ -210,6 +231,7 @@ public class GVAddExistingElementsTests extends AbstractIntegrationTests {
     @DisplayName("GIVEN an ActionUsage with its action flow compartment displayed and a nested ActionUsage in it, WHEN Delete from diagram the nested ActionUsage then use the Add existing element tool on the action flow compartment, THEN the nested ActionUsage should only be displayed in the action flow compartment")
     @GivenSysONServer({ GeneralViewAddExistingElementsActionFlowCompartmentTestProjectData.SCRIPT_PATH })
     @Test
+    @ResetEditingContexts
     public void addExistingElementsOnActionFlowCompartment() {
         var flux = this.givenSubscriptionToDiagram();
 
